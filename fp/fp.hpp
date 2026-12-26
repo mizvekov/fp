@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <type_traits>
 #include <limits>
@@ -24,18 +25,32 @@
 namespace fp {
 
 namespace detail {
-	// exp2 metafunction
+	// exp2 metafunction (O(log |I|) template recursion depth)
 	template<int I, class A> struct mexp2 {
-		static constexpr A value = A(I > 0 ? 2.0 : 0.5) * mexp2<I + (I > 0 ? -1 : 1), A>::value;
+		static constexpr A value = mexp2<I / 2, A>::value * mexp2<I - I / 2, A>::value;
 	};
-	template<class A> struct mexp2<0,A> { static constexpr A value = 1.0; };
+	template<class A> struct mexp2< 0,A> { static constexpr A value = A(1.0); };
+	template<class A> struct mexp2< 1,A> { static constexpr A value = A(2.0); };
+	template<class A> struct mexp2<-1,A> { static constexpr A value = A(0.5); };
 	//
-	template<class T, class B, B V>
-	constexpr auto builtin_const_shift(const std::enable_if_t<std::is_integral<T>::value,T> &a) {
-		return V > 0 ? a * mexp2<V,T>::value : a / mexp2<-V,T>::value;
+	template<class T, class B, B V, std::enable_if_t<std::is_integral<T>::value && (V == 0)>* = nullptr>
+	constexpr auto builtin_const_shift(const T &a) {
+		return +a;
 	}
-	template<class T, class B, B V>
-	constexpr auto builtin_const_shift(const std::enable_if_t<std::is_floating_point<T>::value,T> &a) {
+	template<class T, class B, B V, std::enable_if_t<std::is_integral<T>::value && (V > 0)>* = nullptr>
+	constexpr auto builtin_const_shift(const T &a) {
+		return a * mexp2<V,T>::value;
+	}
+	template<class T, class B, B V, std::enable_if_t<std::is_integral<T>::value && (V < 0)>* = nullptr>
+	constexpr auto builtin_const_shift(const T &a) {
+		return a / mexp2<-V,T>::value;
+	}
+	template<class T, class B, B V, std::enable_if_t<std::is_floating_point<T>::value && (V == 0)>* = nullptr>
+	constexpr auto builtin_const_shift(const T &a) {
+		return a;
+	}
+	template<class T, class B, B V, std::enable_if_t<std::is_floating_point<T>::value && (V != 0)>* = nullptr>
+	constexpr auto builtin_const_shift(const T &a) {
 		return a * mexp2<V,T>::value;
 	}
 };
@@ -111,17 +126,23 @@ template<class T, intmax_t E = 0, class BASE = decltype(detail::const_shift<E>(T
 	DECL auto operator^(const B &b) const { return bin_op<emax,std::bit_xor   <>>(*this, b); }
 
 	DECL bool operator==(const B &b) const {
-		return bin_op_raw<emin,std::equal_to<>,E,typename B::exp{}>(base, b.base);
+		return bin_op_raw<emin,std::equal_to     <>,E,typename B::exp{}>(base, b.base);
+	}
+	DECL bool operator!=(const B &b) const {
+		return bin_op_raw<emin,std::not_equal_to <>,E,typename B::exp{}>(base, b.base);
 	}
 	DECL bool operator <(const B &b) const {
-		return bin_op_raw<emin,std::less    <>,E,typename B::exp{}>(base, b.base);
+		return bin_op_raw<emin,std::less         <>,E,typename B::exp{}>(base, b.base);
 	}
-
-	// These implement the remaining operators based on the previous ones
-	DECL bool operator<=(const B &b) const { return *this == b || *this <  b; }
-	DECL bool operator!=(const B &b) const { return !(*this == b); }
-	DECL bool operator >(const B &b) const { return !(*this <= b); }
-	DECL bool operator>=(const B &b) const { return !(*this <  b); }
+	DECL bool operator<=(const B &b) const {
+		return bin_op_raw<emin,std::less_equal   <>,E,typename B::exp{}>(base, b.base);
+	}
+	DECL bool operator >(const B &b) const {
+		return bin_op_raw<emin,std::greater      <>,E,typename B::exp{}>(base, b.base);
+	}
+	DECL bool operator>=(const B &b) const {
+		return bin_op_raw<emin,std::greater_equal<>,E,typename B::exp{}>(base, b.base);
+	}
 
 	DECL auto& operator+=(const B &b) { return *this = *this + b; }
 	DECL auto& operator-=(const B &b) { return *this = *this - b; }
