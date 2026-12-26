@@ -53,6 +53,22 @@ namespace detail {
 	constexpr auto builtin_const_shift(const T &a) {
 		return a * mexp2<V,T>::value;
 	}
+
+	template<class A, class B>
+	constexpr auto less_equal_impl(const A &a, const B &b, int)
+		-> decltype(static_cast<bool>(a <= b)) {
+		return static_cast<bool>(a <= b);
+	}
+	template<class A, class B>
+	constexpr bool less_equal_impl(const A &a, const B &b, ...) {
+		return a == b || a < b;
+	}
+	struct less_equal_or_fallback {
+		template<class A, class B>
+		constexpr bool operator()(const A &a, const B &b) const {
+			return less_equal_impl(a, b, 0);
+		}
+	};
 };
 
 namespace operators { // constant shift for builtin arithmetic types
@@ -126,23 +142,19 @@ template<class T, intmax_t E = 0, class BASE = decltype(detail::const_shift<E>(T
 	DECL auto operator^(const B &b) const { return bin_op<emax,std::bit_xor   <>>(*this, b); }
 
 	DECL bool operator==(const B &b) const {
-		return bin_op_raw<emin,std::equal_to     <>,E,typename B::exp{}>(base, b.base);
-	}
-	DECL bool operator!=(const B &b) const {
-		return bin_op_raw<emin,std::not_equal_to <>,E,typename B::exp{}>(base, b.base);
+		return bin_op_raw<emin,std::equal_to<>,E,typename B::exp{}>(base, b.base);
 	}
 	DECL bool operator <(const B &b) const {
-		return bin_op_raw<emin,std::less         <>,E,typename B::exp{}>(base, b.base);
+		return bin_op_raw<emin,std::less    <>,E,typename B::exp{}>(base, b.base);
 	}
 	DECL bool operator<=(const B &b) const {
-		return bin_op_raw<emin,std::less_equal   <>,E,typename B::exp{}>(base, b.base);
+		return bin_op_raw<emin,detail::less_equal_or_fallback,E,typename B::exp{}>(base, b.base);
 	}
-	DECL bool operator >(const B &b) const {
-		return bin_op_raw<emin,std::greater      <>,E,typename B::exp{}>(base, b.base);
-	}
-	DECL bool operator>=(const B &b) const {
-		return bin_op_raw<emin,std::greater_equal<>,E,typename B::exp{}>(base, b.base);
-	}
+
+	// These implement the remaining operators based on the previous ones
+	DECL bool operator!=(const B &b) const { return !(*this == b); }
+	DECL bool operator >(const B &b) const { return !(*this <= b); }
+	DECL bool operator>=(const B &b) const { return !(*this <  b); }
 
 	DECL auto& operator+=(const B &b) { return *this = *this + b; }
 	DECL auto& operator-=(const B &b) { return *this = *this - b; }

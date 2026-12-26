@@ -49,6 +49,20 @@ static_assert(make_fp<10>(8.3333) != make_fp<7>(8.3334), "");
 static_assert(make_fp<10>(8.25) < make_fp<16>(10.25), "");
 static_assert(make_fp<10>(4.375) <= make_fp<16>(4.375), "");
 static_assert(make_fp<10>(4.750) >= make_fp<16>(4.750), "");
+static constexpr auto fp_qnan = fp_t<double, 4>(std::numeric_limits<double>::quiet_NaN(), false);
+static constexpr auto fp_one  = fp_t<double, 4>(1.0);
+static_assert(!(fp_qnan == fp_one), "");
+static_assert(  fp_qnan != fp_one , "");
+static_assert(!(fp_qnan <  fp_one), "");
+static_assert(!(fp_qnan <= fp_one), "");
+static_assert(  fp_qnan >  fp_one , "");
+static_assert(  fp_qnan >= fp_one , "");
+static_assert(!(fp_one == fp_qnan), "");
+static_assert(  fp_one != fp_qnan , "");
+static_assert(!(fp_one <  fp_qnan), "");
+static_assert(!(fp_one <= fp_qnan), "");
+static_assert(  fp_one >  fp_qnan , "");
+static_assert(  fp_one >= fp_qnan , "");
 /**********************************************************************************************************************/
 
 /**************** Unary operators tests *******************************************************************************/

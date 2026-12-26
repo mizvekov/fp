@@ -129,3 +129,32 @@ class int_test {
 	static_assert(decltype(t5)::exp{} == 10, "");
 	static_assert(t5 == fp_t<uint32_t,10>(2.75 * 10.25), "");
 };
+
+struct minimal_rel_scalar {
+	int value = 0;
+	constexpr minimal_rel_scalar() = default;
+	constexpr minimal_rel_scalar(int v) : value(v) {}
+	template<class B, B V>
+	constexpr minimal_rel_scalar operator<<(std::integral_constant<B,V>) const {
+		return minimal_rel_scalar(value << V);
+	}
+	template<class B, B V>
+	constexpr minimal_rel_scalar operator>>(std::integral_constant<B,V>) const {
+		return minimal_rel_scalar(value >> V);
+	}
+	constexpr bool operator==(const minimal_rel_scalar &o) const { return value == o.value; }
+	constexpr bool operator <(const minimal_rel_scalar &o) const { return value <  o.value; }
+};
+
+class minimal_scalar_rel_test {
+	static constexpr fp_t<minimal_rel_scalar, 4> a{minimal_rel_scalar(3)};
+	static constexpr fp_t<minimal_rel_scalar, 2> b{minimal_rel_scalar(5)};
+	static_assert(a == a, "");
+	static_assert(a != b, "");
+	static_assert(a <  b, "");
+	static_assert(a <= b, "");
+	static_assert(a <= a, "");
+	static_assert(b >  a, "");
+	static_assert(b >= a, "");
+	static_assert(a >= a, "");
+};
